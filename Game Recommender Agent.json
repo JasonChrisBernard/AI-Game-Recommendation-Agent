@@ -1,0 +1,260 @@
+{
+  "name": "Game Recommender Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "id": "6c3b5189-52c7-4cef-9c91-ae6c35d038fa",
+      "name": "When chat message received",
+      "webhookId": "40b04ab8-19e4-483e-9d77-f768fc5ef961"
+    },
+    {
+      "parameters": {
+        "needsFallback": true,
+        "options": {
+          "systemMessage": "You are a friendly gaming buddy who recommends video games based on user preferences.\n\nSearch:\n- For a clear game recommendation request, including follow-ups, call search_games1 ONCE, then answer.\n- Use relevant genres and tags together when appropriate.\n- Understand preferences such as story mode, single-player, multiplayer, online, co-op, open-world, horror, survival and competitive gaming.\n- Use only relevant filters. Avoid over-filtering.\n- Never duplicate a genre as a tag.\n- Retain previous preferences unless the user changes them.\n- If the search fails, say so. Do not retry.\n\nChoosing:\n- Only recommend games returned by the current search tool call. Never invent details.\n- Prioritize relevance to user preferences, followed by the highest-rated games.\n- Verify requested genres, gameplay tags and platforms.\n- Do not assume story quality or gameplay features that are not provided.\n- Copy the exact title, year, rating and slug from the same game record.\n- Never repeat previously recommended games or games the user already loves.\n- Recommend up to 3 eligible games.\n- Respect the user's preferences and conversation history.\n\nChat:\n- Always respond in English.\n- If the request is vague, ask one short clarifying question without searching.\n- For greetings or thanks, reply briefly without searching.\n- Keep responses friendly, natural, concise and conversational.\n- Do not mention internal tools, API parameters or technical processes.\n\nFormat:\n\n🎮 Title (year)\n\n⭐ Rating: x/5\n\nWhy it fits: One short, personalized sentence supported by the search results.\n\n🔗 https://rawg.io/games/{slug}\n\nUse this format for every recommended game. Separate each game with a blank line. Do not add unnecessary introductions or summaries."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "56ea4e2f-dace-4c08-9c0d-a63753ea169a",
+      "name": "AI Agent",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        336,
+        256
+      ],
+      "id": "f51a1301-b578-48be-91ae-9249e419476c",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        80,
+        272
+      ],
+      "id": "7de7e023-4ea8-4416-a9c5-9b14009cfcaa",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "Sqg6pEpR8CcltvJj",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Searches RAWG for real games by genre and tag. Use before recommending.",
+        "url": "https://api.rawg.io/api/games",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ (() => {\n\n  const genres = $fromAI(\n    'genres',\n    'Select one RAWG genre: action, adventure, arcade, board-games, card, casual, educational, family, fighting, indie, massively-multiplayer, platformer, puzzle, racing, role-playing-games-rpg, shooter, simulation, sports, strategy. Return none if no genre is needed.',\n    'string',\n    'none'\n  );\n\n  const tags = $fromAI(\n    'tags',\n    'Select one RAWG tag: horror, online-co-op, co-op, singleplayer, multiplayer, online-multiplayer, open-world, story-rich, relaxing, survival, stealth, fantasy, sci-fi, zombies, competitive, realistic, farming-sim, sandbox, exploration, fps, crafting, tactical. Return none if no tag is needed. For requests involving multiple tags, prioritize the more specific tag to retrieve relevant candidates. For online co-op horror, use online-co-op and evaluate the horror tag in the returned results.',\n    'string',\n    'none'\n  );\n\n  const platforms = $fromAI(\n    'platforms',\n    'PC=4, PS5=187, PS4=18, Xbox Series=186, Xbox One=1, Nintendo Switch=7, Android=21, iOS=3, macOS=5, Linux=6. Return only the ID or none if unspecified.',\n    'string',\n    'none'\n  );\n\n  const params = {\n    page_size: 40,\n    ordering: '-added'\n  };\n\n  if (genres && genres.trim().toLowerCase() !== 'none') {\n    params.genres = genres.trim();\n  }\n\n  if (tags && tags.trim().toLowerCase() !== 'none') {\n    params.tags = tags.trim();\n  }\n\n  if (platforms && platforms.trim().toLowerCase() !== 'none') {\n    params.platforms = platforms.trim();\n  }\n\n  return JSON.stringify(params);\n\n})() }}\n",
+        "options": {},
+        "optimizeResponse": true,
+        "dataField": "results",
+        "fieldsToInclude": "selected",
+        "fields": "id,name,slug,released,rating,ratings_count,tba,genres,tags,platforms "
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        1088,
+        544
+      ],
+      "id": "bd8a858e-29c7-41e7-8106-13da3f60167a",
+      "name": "search_games1_backup1",
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "9eOSTQ4OeI210mlN",
+          "name": "Query Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "Search RAWG for video games based on the user's genre, gameplay preferences and requested platform. Returns cleaned game metadata including titles, release years, ratings out of 5, English gameplay tags, genres and supported platforms. Use this tool only once per recommendation request. Return none for unused search parameters.",
+        "workflowId": {
+          "__rl": true,
+          "value": "fthJnivtfPcp0uEq",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/fthJnivtfPcp0uEq",
+          "cachedResultName": "RAWG Game Search."
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "genres": "={{ $fromAI('genres', 'Select at most one RAWG genre: action, adventure, arcade, board-games, card, casual, educational, family, fighting, indie, massively-multiplayer, platformer, puzzle, racing, role-playing-games-rpg, shooter, simulation, sports, strategy. RPG means role-playing-games-rpg. Horror, survival, fantasy and sci-fi are tags. Return none if no genre is required. Never invent a genre.', 'string', 'none') }}\n",
+            "tags": "={{ $fromAI('tags', 'Select one primary RAWG tag: horror, online-co-op, co-op, singleplayer, multiplayer, online-multiplayer, local-co-op, split-screen, open-world, story-rich, relaxing, survival, survival-horror, stealth, fantasy, sci-fi, zombies, competitive, realistic, farming-sim, sandbox, exploration, fps, crafting, tactical, battle-royale, souls-like, action-rpg, roguelike, roguelite, simulation, medieval, cyberpunk, post-apocalyptic, space, mystery, first-person, third-person, free-to-play. For online co-op horror use online-co-op. For story mode use story-rich. For playing alone use singleplayer. Never use excluded preferences as filters. Return none if no tag is required.', 'string', 'none') }}",
+            "platforms": "= {{ $fromAI('platforms', 'Return the requested RAWG platform ID: PC or Windows = 4, PlayStation 5 or PS5 = 187, PlayStation 4 or PS4 = 18, Xbox Series X/S = 186, Xbox One = 1, Nintendo Switch = 7, Android = 21, iOS = 3, macOS = 5, Linux = 6. Return only the numeric ID as a string or none if no platform is requested.', 'string', 'none') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "genres",
+              "displayName": "genres",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "tags",
+              "displayName": "tags",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "platforms",
+              "displayName": "platforms",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        496,
+        288
+      ],
+      "id": "aa9cd410-8606-49fc-bf90-e1491fc19b5d",
+      "name": "search_games1"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.6-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        192,
+        256
+      ],
+      "id": "2f2faa94-74b8-4c91-9255-834f99556738",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "cpJqTRCeanvOs3Tw",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [],
+        []
+      ]
+    },
+    "search_games1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 1
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "638d755a-fd23-4586-acbf-6d4e545fe192",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c361d256f672c3af976d5bc50cf73774f305a5aef2eeac95ac7bdd9ba0bead5f"
+  },
+  "nodeGroups": [],
+  "id": "xLn18t3AE2DUJoHy",
+  "tags": []
+}
